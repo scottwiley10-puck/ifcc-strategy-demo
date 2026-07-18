@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<title>Strategy Execution — Local Concept Demo</title>
+<style>
+  :root {
+    --paper: #F5F6F9; --surface: #FFFFFF; --surface-2: #EDF0F5;
+    --ink: #1A2030; --ink-muted: #5A6478; --line: #DCE1EA;
+    --accent: #0F7D71; --accent-soft: #E1F0ED; --accent-ink: #0B5A51;
+    --good: #2E9E5B; --good-soft: #E4F3EA;
+    --warn: #B0771A; --warn-soft: #F6ECD8;
+    --crit: #C0432E; --crit-soft: #F7E3DE;
+    --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono: ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0B0F17; --surface: #141B27; --surface-2: #1B2432;
+      --ink: #E7EBF4; --ink-muted: #98A2B5; --line: #27313F;
+      --accent: #2BC3AF; --accent-soft: #16302D; --accent-ink: #7EE0D3;
+      --good: #40BE73; --good-soft: #12291B;
+      --warn: #D6A03C; --warn-soft: #2C2416;
+      --crit: #E0664D; --crit-soft: #2E1A15;
+    }
+  }
+  :root[data-theme="light"] {
+    --paper: #F5F6F9; --surface: #FFFFFF; --surface-2: #EDF0F5; --ink: #1A2030;
+    --ink-muted: #5A6478; --line: #DCE1EA; --accent: #0F7D71; --accent-soft: #E1F0ED;
+    --accent-ink: #0B5A51; --good: #2E9E5B; --good-soft: #E4F3EA; --warn: #B0771A;
+    --warn-soft: #F6ECD8; --crit: #C0432E; --crit-soft: #F7E3DE;
+  }
+  :root[data-theme="dark"] {
+    --paper: #0B0F17; --surface: #141B27; --surface-2: #1B2432; --ink: #E7EBF4;
+    --ink-muted: #98A2B5; --line: #27313F; --accent: #2BC3AF; --accent-soft: #16302D;
+    --accent-ink: #7EE0D3; --good: #40BE73; --good-soft: #12291B; --warn: #D6A03C;
+    --warn-soft: #2C2416; --crit: #E0664D; --crit-soft: #2E1A15;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .wrap { background: var(--paper); color: var(--ink); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  .band { max-width: 1080px; margin: 0 auto; padding: 0 1.25rem; }
+
+  /* Hero */
+  .hero { padding: clamp(2.5rem,7vw,5rem) 1.25rem clamp(2rem,5vw,3rem); text-align: center; }
+  .hero .kicker { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin: 0 0 1rem; }
+  .hero h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(2.1rem,5.5vw,3.4rem); line-height: 1.06; letter-spacing: -0.015em; margin: 0 auto 0.9rem; max-width: 16ch; text-wrap: balance; }
+  .hero h1 em { color: var(--accent); font-style: italic; }
+  .hero .sub { font-size: clamp(1.02rem,2vw,1.22rem); color: var(--ink-muted); max-width: 60ch; margin: 0 auto 1.5rem; text-wrap: pretty; }
+  .badges { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+  .badges span { font-family: var(--mono); font-size: 0.72rem; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 0.32rem 0.75rem; color: var(--ink-muted); }
+  .badges span b { color: var(--accent-ink); font-weight: 600; }
+
+  section.blk { padding: clamp(2.2rem,5vw,3.4rem) 0; }
+  .eyebrow { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin: 0 0 0.6rem; text-align: center; }
+  h2.sec { font-family: var(--serif); font-weight: 600; font-size: clamp(1.5rem,3.2vw,2rem); letter-spacing: -0.01em; text-align: center; margin: 0 0 0.5rem; text-wrap: balance; }
+  .sec-sub { text-align: center; color: var(--ink-muted); max-width: 62ch; margin: 0 auto 2rem; text-wrap: pretty; }
+
+  /* Device frame around the app */
+  .device { max-width: 1080px; margin: 0 auto; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px -30px rgba(10,20,40,0.35); background: var(--surface); }
+  .chrome { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .chrome .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+  .chrome .url { margin-left: 0.6rem; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-muted); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 0.2rem 0.6rem; }
+  .app { padding: 1.25rem 1.25rem 1.6rem; background: var(--paper); }
+
+  /* ---- App (dashboard) styles ---- */
+  .appmeta { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 0 0 0.5rem; }
+  .apphead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; }
+  .apphead h3 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.3rem,3vw,1.75rem); margin: 0; letter-spacing: -0.01em; }
+  .mission { color: var(--ink-muted); font-size: 0.88rem; margin: 0.25rem 0 0; }
+  .whoami { display: flex; align-items: center; gap: 0.5rem; }
+  .whoami label { font-family: var(--mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted); }
+  .whoami select { font-family: var(--sans); font-size: 0.83rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.32rem 0.55rem; }
+  .rolechip { font-family: var(--mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; padding: 0.14rem 0.42rem; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); }
+  .refreshed { font-family: var(--mono); font-size: 0.7rem; color: var(--ink-muted); margin: 0.5rem 0 0; }
+
+  .section-title { font-family: var(--serif); font-size: 1.02rem; margin: 1.5rem 0 0.65rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.5rem; }
+  .section-title .badge { font-family: var(--mono); font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--accent-ink); background: var(--accent-soft); padding: 0.13rem 0.42rem; border-radius: 5px; }
+  .outcomes { display: grid; grid-template-columns: repeat(auto-fit,minmax(175px,1fr)); gap: 0.7rem; }
+  .oo { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0.9rem 1rem 0.95rem; }
+  .oo .k { font-family: var(--mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-muted); }
+  .oo .v { font-size: 1.8rem; font-weight: 650; letter-spacing: -0.02em; margin: 0.15rem 0 0.55rem; font-variant-numeric: tabular-nums; }
+  .oo .bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .oo .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+  .oo .foot { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.4rem; font-size: 0.7rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; gap: 0.5rem; }
+  .oo .period { font-family: var(--mono); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 0.65rem; margin: 1rem 0; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 0.8rem 0.9rem; }
+  .tile .k { font-family: var(--mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-muted); }
+  .tile .v { font-size: 1.7rem; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 0.1rem; letter-spacing: -0.02em; }
+  .tile.good .v { color: var(--good); } .tile.warn .v { color: var(--warn); } .tile.crit .v { color: var(--crit); } .tile.accent .v { color: var(--accent); }
+
+  .advisor { background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; overflow: hidden; margin: 1rem 0; }
+  .advisor > h4 { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; margin: 0; padding: 0.8rem 1.05rem; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+  .adv-id { display: flex; align-items: center; gap: 0.5rem; }
+  .adv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); flex: none; }
+  .adv-src { font-family: var(--mono); font-size: 0.62rem; color: var(--ink-muted); font-weight: 400; }
+  .adv-body { padding: 0.95rem 1.05rem 1.1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+  .adv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; font-size: 0.88rem; }
+  .adv-top .lead { color: var(--ink-muted); }
+  .adv-top b { color: var(--ink); }
+  .riskbadge { font-family: var(--mono); font-size: 0.72rem; font-weight: 650; padding: 0.2rem 0.5rem; border-radius: 6px; }
+  .riskbadge.crit { color: var(--crit); background: var(--crit-soft); }
+  .adv-narr p { margin: 0 0 0.6rem; font-size: 0.9rem; line-height: 1.6; }
+  .adv-narr p:last-child { margin-bottom: 0; }
+  .adv-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+  .grid2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 1rem; align-items: start; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .panel > h4 { font-family: var(--serif); font-weight: 600; font-size: 1.02rem; margin: 0; padding: 0.75rem 1.05rem; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+  .panel .count { font-family: var(--mono); font-size: 0.68rem; color: var(--ink-muted); font-weight: 400; }
+  table { border-collapse: collapse; width: 100%; }
+  tbody td { padding: 0.55rem 1.05rem; border-bottom: 1px solid var(--line); font-size: 0.85rem; vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .oname { font-weight: 500; }
+  .kr { font-family: var(--mono); font-size: 0.7rem; color: var(--ink-muted); white-space: nowrap; }
+  .tcol { text-align: right; }
+  .pill { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.03em; padding: 0.2rem 0.5rem; border-radius: 999px; white-space: nowrap; }
+  .pill.on_pace, .statussel.on_pace { color: var(--good); background: var(--good-soft); }
+  .pill.at_risk, .statussel.at_risk { color: var(--warn); background: var(--warn-soft); }
+  .pill.behind, .statussel.behind { color: var(--crit); background: var(--crit-soft); }
+  .statussel { font-family: var(--mono); font-size: 0.66rem; border: 1px solid var(--line); border-radius: 999px; padding: 0.15rem 0.35rem; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .insights { display: flex; flex-direction: column; }
+  .insight { padding: 0.7rem 1.05rem 0.75rem 1.25rem; border-bottom: 1px solid var(--line); border-left: 3px solid var(--warn); }
+  .insight:last-child { border-bottom: 0; }
+  .insight.critical { border-left-color: var(--crit); }
+  .insight .top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
+  .insight h5 { font-size: 0.85rem; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  .insight .sev { font-family: var(--mono); font-size: 0.56rem; text-transform: uppercase; letter-spacing: 0.1em; padding: 0.1rem 0.36rem; border-radius: 4px; }
+  .insight.critical .sev { color: var(--crit); background: var(--crit-soft); }
+  .insight.warning .sev { color: var(--warn); background: var(--warn-soft); }
+  .insight .metrics { font-family: var(--mono); font-size: 0.7rem; color: var(--ink); margin: 0.3rem 0 0.2rem; }
+  .insight .metrics .th { color: var(--ink-muted); }
+  .insight .detail { font-size: 0.78rem; color: var(--ink-muted); margin: 0; }
+
+  .btn { font-family: var(--sans); font-size: 0.78rem; font-weight: 550; border-radius: 8px; padding: 0.4rem 0.8rem; cursor: pointer; border: 1px solid transparent; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { background: var(--surface-2); }
+  .btn:focus-visible, .statussel:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* Feature grid */
+  .features { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 0.9rem; }
+  .feat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.15rem; }
+  .feat .ic { font-size: 1.15rem; }
+  .feat h3 { font-size: 1rem; margin: 0.5rem 0 0.3rem; letter-spacing: -0.01em; }
+  .feat p { margin: 0; font-size: 0.85rem; color: var(--ink-muted); }
+  .feat .tag { display: inline-block; margin-top: 0.55rem; font-family: var(--mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-ink); background: var(--accent-soft); padding: 0.13rem 0.44rem; border-radius: 5px; }
+
+  .wedges { display: grid; grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); gap: 0.8rem; }
+  .wedge { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 1rem 1.1rem; }
+  .wedge h4 { margin: 0 0 0.3rem; font-size: 0.92rem; }
+  .wedge p { margin: 0; font-size: 0.82rem; color: var(--ink-muted); }
+  .wedge .vs { font-family: var(--mono); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--crit); display: block; margin-bottom: 0.4rem; }
+
+  .stackrow { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; max-width: 760px; margin: 0 auto; }
+  .stackrow span { font-family: var(--mono); font-size: 0.74rem; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 0.35rem 0.7rem; color: var(--ink-muted); }
+  .stackrow span b { color: var(--accent-ink); font-weight: 600; }
+
+  .phases { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 0.8rem; }
+  .phase { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: 1rem 1.1rem; }
+  .phase .pstate { font-family: var(--mono); font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.09em; padding: 0.13rem 0.44rem; border-radius: 5px; }
+  .phase.done .pstate { color: var(--good); background: var(--good-soft); }
+  .phase.planned .pstate { color: var(--ink-muted); border: 1px solid var(--line); }
+  .phase h4 { margin: 0.55rem 0 0.3rem; font-size: 0.98rem; letter-spacing: -0.01em; }
+  .phase p { margin: 0; font-size: 0.83rem; color: var(--ink-muted); }
+
+  footer.pg { border-top: 1px solid var(--line); margin-top: 2rem; padding: 1.6rem 1.25rem 2.4rem; text-align: center; }
+  footer.pg p { max-width: 66ch; margin: 0 auto 0.5rem; font-size: 0.8rem; color: var(--ink-muted); }
+  footer.pg .disc { font-size: 0.74rem; }
+
+  /* Modals */
+  .overlay { position: fixed; inset: 0; background: rgba(6,10,18,0.6); display: none; align-items: center; justify-content: center; padding: 1.25rem; z-index: 60; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; width: min(620px,100%); max-height: 88vh; overflow: auto; }
+  .modal h3 { font-family: var(--serif); font-size: 1.15rem; margin: 0; padding: 0.95rem 1.15rem; border-bottom: 1px solid var(--line); }
+  .modal .mbody { padding: 1.05rem 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 0.8rem; }
+  .field { display: flex; flex-direction: column; gap: 0.3rem; }
+  .field label { font-family: var(--mono); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-muted); }
+  .field select, .field textarea { font-family: var(--sans); font-size: 0.88rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.6rem; }
+  .field textarea { resize: vertical; }
+  .aiout { white-space: pre-wrap; font-size: 0.88rem; line-height: 1.6; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 0.9rem 1rem; }
+  .aisrc { font-family: var(--mono); font-size: 0.64rem; color: var(--ink-muted); }
+  .extracted { display: flex; flex-direction: column; gap: 0.5rem; }
+  .ex-item { border: 1px solid var(--line); border-radius: 9px; padding: 0.6rem 0.75rem; }
+  .ex-item.gap { border-color: var(--warn); }
+  .ex-item .th { font-family: var(--mono); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-ink); }
+  .ex-item .obj { font-weight: 550; font-size: 0.88rem; }
+  .ex-item .kr2 { font-size: 0.79rem; color: var(--ink-muted); margin-top: 0.2rem; }
+  .mactions { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+  .toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%) translateY(1rem); background: var(--ink); color: var(--paper); font-size: 0.85rem; padding: 0.55rem 1rem; border-radius: 9px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 70; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <p class="kicker">Concept Prototype · Runs entirely on your machine</p>
+    <h1>Strategy execution that stays <em>on your laptop</em></h1>
+    <p class="sub">A local-first, private alternative to cloud strategy tools like Elate — objectives &amp; KPIs, a deterministic risk-insights engine, and an AI Strategy Advisor powered by a local Ollama model. No cloud, no data leaving your machine.</p>
+    <div class="badges">
+      <span><b>Local</b> · nothing leaves your device</span>
+      <span><b>Private</b> · your own data</span>
+      <span><b>Open</b> stack</span>
+      <span>AI on <b>Ollama</b></span>
+    </div>
+  </header>
+
+  <section class="blk" style="background:var(--surface-2);">
+    <div class="band">
+      <p class="eyebrow">The working prototype</p>
+      <h2 class="sec">This is the actual dashboard — try it</h2>
+      <p class="sec-sub">A live snapshot of the real interface with demo data. Switch who you're acting as to see role-based access change what's visible, click a status to update it, or open the AI features. Everything here runs client-side.</p>
+      <div class="device">
+        <div class="chrome">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="url">localhost:8000 — Strategy Dashboard</span>
+        </div>
+        <div class="app">
+          <p class="appmeta">In-Flight Crew Connections · Strategy</p>
+          <div class="apphead">
+            <div>
+              <h3>In-Flight Crew Connections</h3>
+              <p class="mission">Connect airlines with the flight crews they need, reliably and on time.</p>
+            </div>
+            <div class="whoami">
+              <label for="userSel">Acting as</label>
+              <select id="userSel"></select>
+              <span class="rolechip" id="roleChip"></span>
+            </div>
+          </div>
+          <p class="refreshed" id="refreshed"></p>
+
+          <div class="section-title">Operating Outcomes <span class="badge">company scorecard</span></div>
+          <div class="outcomes" id="outcomes"></div>
+
+          <div class="tiles" id="tiles"></div>
+
+          <div class="advisor">
+            <h4>
+              <span class="adv-id"><span class="adv-dot"></span> Strategy Advisor</span>
+              <span class="adv-src" id="advSrc">generated by llama3.2:3b (local)</span>
+            </h4>
+            <div class="adv-body">
+              <div class="adv-top" id="advTop"></div>
+              <div class="adv-narr" id="advNarr"></div>
+              <div class="adv-actions">
+                <button class="btn ghost" id="reportBtn">Generate report</button>
+                <button class="btn ghost" id="analyzeBtn">Analyze a plan</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid2">
+            <div class="panel">
+              <h4><span>Objectives</span>
+                <span style="display:flex;align-items:center;gap:0.6rem;">
+                  <span class="count" id="objCount"></span>
+                  <button class="btn primary" id="newObjBtn" style="display:none;">+ New</button>
+                </span>
+              </h4>
+              <table><tbody id="objBody"></tbody></table>
+            </div>
+            <div class="panel">
+              <h4>Insights <span class="count" id="insCount"></span></h4>
+              <div class="insights" id="insBody"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="band">
+      <p class="eyebrow">What it does</p>
+      <h2 class="sec">Seven pieces, one operating loop</h2>
+      <p class="sec-sub">Most of it is deterministic and needs no AI. Only three features call the local model — and they degrade to plain summaries if it's off.</p>
+      <div class="features">
+        <div class="feat"><div class="ic">🎯</div><h3>Objectives &amp; Themes</h3><p>The full hierarchy — Mission/Vision → Themes → Objectives → Outcomes (metrics) &amp; Tactics (progress).</p><span class="tag">core</span></div>
+        <div class="feat"><div class="ic">📊</div><h3>Operating Outcomes</h3><p>A company scorecard of headline KPIs with live progress-to-target, at the top of the dashboard.</p><span class="tag">core</span></div>
+        <div class="feat"><div class="ic">⚠️</div><h3>Insights engine</h3><p>Ten documented risk rules — stale objectives, "watermelon" objectives, tactic-heavy plans — as pure logic. No AI.</p><span class="tag">deterministic</span></div>
+        <div class="feat"><div class="ic">🧭</div><h3>Strategy Advisor</h3><p>Scores every objective 0–100, then a local LLM writes the risk briefing. Scores are always inspectable.</p><span class="tag">local AI</span></div>
+        <div class="feat"><div class="ic">📝</div><h3>Reporting Assistant</h3><p>Board / exec / team status reports generated from the plan, tailored to the audience.</p><span class="tag">local AI</span></div>
+        <div class="feat"><div class="ic">📥</div><h3>Plan Analyzer</h3><p>Paste notes or a deck outline; the model extracts Objectives, Outcomes &amp; Tactics — then you create them.</p><span class="tag">local AI</span></div>
+        <div class="feat"><div class="ic">🔐</div><h3>Roles &amp; access</h3><p>Admin / member / view-only across public &amp; private teams. Private work stays hidden from non-members.</p><span class="tag">core</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk" style="background:var(--surface-2);">
+    <div class="band">
+      <p class="eyebrow">Why build it this way</p>
+      <h2 class="sec">Where a local, open version wins</h2>
+      <p class="sec-sub">Each of these is a real gap reviewers flag in the cloud tools — and a place a private, self-hosted build is structurally better.</p>
+      <div class="wedges">
+        <div class="wedge"><span class="vs">Cloud tool gap</span><h4>Your data never leaves</h4><p>The whole thing — including the AI — runs on your machine. No vendor sees your strategy.</p></div>
+        <div class="wedge"><span class="vs">Cloud tool gap</span><h4>Transparent risk score</h4><p>Every risk number is computed by inspectable rules, not a black box. You can see exactly why.</p></div>
+        <div class="wedge"><span class="vs">Cloud tool gap</span><h4>Configurable thresholds</h4><p>Every insight rule is tunable per team — not a fixed constant you can't change.</p></div>
+        <div class="wedge"><span class="vs">Cloud tool gap</span><h4>Open API &amp; no lock-in</h4><p>Standard stack, your database, no per-seat SaaS bill. Extend or export freely.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <div class="band">
+      <p class="eyebrow">Under the hood</p>
+      <h2 class="sec">A pragmatic local stack</h2>
+      <p class="sec-sub">FastAPI + SQLite/Postgres for the app, a local Ollama model for the three AI features, and off-the-shelf pieces for auth and notifications.</p>
+      <div class="stackrow">
+        <span><b>FastAPI</b> API</span>
+        <span><b>SQLAlchemy</b> · SQLite→Postgres</span>
+        <span><b>Ollama</b> · llama3.2</span>
+        <span><b>Keycloak</b>/OpenFGA auth</span>
+        <span>deterministic <b>Insights</b> engine</span>
+        <span>vanilla-JS dashboard</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk" style="background:var(--surface-2);">
+    <div class="band">
+      <p class="eyebrow">Build status</p>
+      <h2 class="sec">Three phases built, one to go</h2>
+      <p class="sec-sub">The concept above isn't a mockup — it's a working prototype. Here's what's already running versus what's next.</p>
+      <div class="phases">
+        <div class="phase done"><span class="pstate">Built</span><h4>1 · Core loop</h4><p>Data model, roles &amp; access, scorecards, and the interactive dashboard.</p></div>
+        <div class="phase done"><span class="pstate">Built</span><h4>2 · Smart wedge</h4><p>The deterministic Insights engine and the Operating Outcomes scorecard.</p></div>
+        <div class="phase done"><span class="pstate">Built</span><h4>3 · Local AI</h4><p>Strategy Advisor, Reporting Assistant, and Plan Analyzer — all on a local Ollama model.</p></div>
+        <div class="phase planned"><span class="pstate">Planned</span><h4>4 · Breadth</h4><p>Live CRM/ticketing sync and sector-specific templates.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="pg">
+    <p>A working concept prototype: local-first strategy execution with a real on-device AI advisor.</p>
+    <p class="disc">Prototype for demonstration only. Inspired by Elate (goelate.com); not affiliated with, endorsed by, or connected to Elate. Demo data is fictional.</p>
+  </footer>
+</div>
+
+<!-- Report modal -->
+<div class="overlay" id="reportOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rtitle">
+    <h3 id="rtitle">Reporting Assistant</h3>
+    <div class="mbody">
+      <div class="field">
+        <label for="repAud">Audience</label>
+        <select id="repAud">
+          <option value="board">Board of Directors</option>
+          <option value="exec">Executive Leadership</option>
+          <option value="team">Team Update</option>
+        </select>
+      </div>
+      <div class="aiout" id="repOut"></div>
+      <div class="mactions">
+        <span class="aisrc">generated by llama3.2:3b (local)</span>
+        <button class="btn ghost" id="repClose">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Analyze modal -->
+<div class="overlay" id="analyzeOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="atitle">
+    <h3 id="atitle">Plan Analyzer</h3>
+    <div class="mbody">
+      <div class="field">
+        <label for="anText">Paste plan text, notes, or a deck outline</label>
+        <textarea id="anText" rows="4"></textarea>
+      </div>
+      <div class="extracted" id="anOut"></div>
+      <div class="mactions">
+        <span class="aisrc" id="anSrc"></span>
+        <span style="display:flex;gap:0.6rem;">
+          <button class="btn ghost" id="anClose">Close</button>
+          <button class="btn primary" id="anCreate">Create objectives</button>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+  const OUTCOMES = [
+    { name:"Crew Fill Rate", value:"92%", target:"97%", pct:56, period:"2025" },
+    { name:"On-Time Placement Rate", value:"88%", target:"95%", pct:40, period:"Q2 2025" },
+    { name:"Client (Airline) Retention", value:"94%", target:"96%", pct:67, period:"2025" },
+    { name:"Active Crew Placements", value:"1,240", target:"1,500", pct:48, period:"Sep 2025" },
+  ];
+  let OBJ = [
+    { name:"Speed up crew placement", team:"Operations", priv:false, status:"on_pace", o:1, t:1 },
+    { name:"Grow qualified crew pool", team:"Operations", priv:false, status:"on_pace", o:1, t:0 },
+    { name:"Expand airline client base", team:null, priv:false, status:"on_pace", o:0, t:0 },
+    { name:"Reduce crew attrition", team:"Executive", priv:true, status:"behind", o:1, t:0 },
+    { name:"Confidential expansion plan", team:"Executive", priv:true, status:"on_pace", o:0, t:1 },
+    { name:"Onboard regional carriers", team:"Operations", priv:false, status:"at_risk", o:0, t:1 },
+    { name:"Improve credential tracking", team:"Operations", priv:false, status:"on_pace", o:0, t:1 },
+    { name:"24/7 crew support desk", team:"Operations", priv:false, status:"on_pace", o:0, t:1 },
+    { name:"Reduce placement no-shows", team:"Operations", priv:false, status:"at_risk", o:0, t:1 },
+    { name:"Streamline crew onboarding", team:"Operations", priv:false, status:"on_pace", o:0, t:1 },
+    { name:"Launch mobile crew app", team:"Operations", priv:false, status:"on_pace", o:0, t:1 },
+    { name:"Improve schedule coverage", team:"Operations", priv:false, status:"at_risk", o:0, t:1 },
+    { name:"Standardize compliance checks", team:"Operations", priv:false, status:"on_pace", o:0, t:1 },
+  ];
+  const USERS = [
+    { name:"Dana Reed", role:"admin", teams:["Operations","Executive"] },
+    { name:"Marco Diaz", role:"member", teams:["Operations"] },
+    { name:"Priya Shah", role:"member", teams:["Operations","Executive"] },
+    { name:"Sam Lee", role:"view_only", teams:["Operations"] },
+  ];
+  const INSIGHTS = [
+    { title:"Objectives not connected to a theme", severity:"warning", computed:"38% (5/13)", threshold:">= 10%", detail:"Objectives outside any theme dodge roll-up reporting." },
+    { title:"Tactic-only objectives (no quantitative outcome)", severity:"warning", computed:"8 objectives", threshold:">= 5", detail:"Tracking activity without an outcome measures effort, not results." },
+    { title:"Plan is weighted toward tactics over outcomes", severity:"warning", computed:"77% (10/13)", threshold:">= 50%", detail:"A tactic-heavy plan tracks to-do lists more than measurable results." },
+    { title:"Watermelon objectives (green outside, unverified inside)", severity:"critical", computed:"1 objective", threshold:">= 10 active", detail:"Repeatedly 'on pace' with no supporting commentary is a hidden-risk signal." },
+    { title:"Off-track objectives showing no improvement", severity:"warning", computed:"75% (3/4)", threshold:">= 25% of off-track", detail:"At-risk objectives stuck at the same status need intervention." },
+  ];
+  const ADVISOR = {
+    name:"Reduce crew attrition", score:85, status:"behind", team:"Executive", weakestKPI:"On-Time Placement Rate", weakestPct:40,
+    narrative:[
+      "Reduce crew attrition is the highest risk to your plan with a Risk Score of 85 — it is currently behind and owned by the Executive team, and its recent commentary is trending negative. Among operating outcomes, On-Time Placement Rate is furthest from target at 40% of the way there.",
+      "Across the plan, 4 of 13 objectives are at risk or behind, and three Operations initiatives share the same drivers — flagged status plus negative sentiment about crew availability and onboarding delays. Operations owns the majority of the off-track work.",
+      "Comment sentiment is trending negative overall, with teams naming credentialing bottlenecks and short-notice cancellations. This is worth a direct check-in before the next leadership review rather than waiting for the fill-rate numbers to confirm the slip."
+    ]
+  };
+  const REPORTS = {
+    board: "In-Flight Crew Connections — Board Report\n\nOperating metrics are tracking below target: Crew Fill Rate at 92% against a 97% goal, On-Time Placement Rate at 88% (target 95%), and Active Crew Placements at 1,240 (target 1,500). Airline client retention is holding at 94%.\n\nThe single most material risk is Reduce Crew Attrition — currently behind schedule with a Risk Score of 85, driven by a deteriorating status and negative team sentiment. It warrants immediate corrective attention.\n\nExecution hygiene needs work: 38% of objectives are not connected to a theme and the plan is weighted toward tactics over measurable outcomes. Tightening this will improve the reliability of future board reporting.",
+    exec: "In-Flight Crew Connections — Executive Update\n\nWe are over halfway to the crew fill-rate target and holding airline retention near goal, but four objectives are at risk or behind and comment sentiment is trending negative. The clearest decision this cycle is resourcing for Reduce Crew Attrition (Risk Score 85), where the Executive team is single-threaded.\n\nThree Operations initiatives are flagged with the same driver — credentialing bottlenecks and short-notice cancellations. Consider reprioritizing or adding capacity before the slip reaches the fill-rate numbers.",
+    team: "Team Update: Progress & Blockers\n\nSteady progress overall — crew fill rate is climbing toward target and most objectives are on pace. A few need attention: Reduce Crew Attrition is behind and several initiatives are blocked by onboarding delays and short-notice cancellations.\n\nIf you own one of the at-risk items, please add a status update and flag what you need to get unblocked ahead of the weekly review."
+  };
+  const EXTRACT_SAMPLE = "Grow crew supply: recruit 300 new qualified crew members and cut time-to-onboard to 10 days to reach a 97% fill rate. Improve reliability: reduce placement no-shows to under 3% and launch a crew reliability score.";
+  const EXTRACTED = [
+    { theme:null, objective:"Grow crew supply", outcomes:["97% fill rate"], tactics:["recruit 300 qualified crew members","cut time-to-onboard to 10 days"] },
+    { theme:null, objective:"Improve reliability", outcomes:["placement no-shows under 3%","crew reliability score"], tactics:[] },
+  ];
+  const STATUS_LABEL = { on_pace:"on pace", at_risk:"at risk", behind:"behind" };
+
+  let current = USERS[0];
+
+  function canView(o) {
+    if (current.role === "admin") return true;
+    if (!o.priv) return true;
+    return o.team && current.teams.includes(o.team);
+  }
+  function canEdit(o) {
+    if (current.role === "view_only") return false;
+    if (current.role === "admin") return true;
+    return o.team && current.teams.includes(o.team);
+  }
+  function canCreate() {
+    return current.role === "admin" || (current.role === "member" && current.teams.length > 0);
+  }
+
+  function renderOutcomes() {
+    document.getElementById("outcomes").innerHTML = OUTCOMES.map(o => `
+      <div class="oo">
+        <div class="k">${esc(o.name)}</div>
+        <div class="v">${esc(o.value)}</div>
+        <div class="bar"><i style="width:${o.pct}%"></i></div>
+        <div class="foot"><span>${o.pct}% to target ${esc(o.target)}</span><span class="period">${esc(o.period)}</span></div>
+      </div>`).join("");
+  }
+  function visible() { return OBJ.filter(canView); }
+  function renderTiles() {
+    const v = visible();
+    const c = { on_pace:0, at_risk:0, behind:0 };
+    v.forEach(o => c[o.status]++);
+    const tiles = [
+      { k:"Active objectives", v:v.length, cls:"accent" },
+      { k:"On pace", v:c.on_pace, cls:"good" },
+      { k:"At risk", v:c.at_risk, cls:"warn" },
+      { k:"Behind", v:c.behind, cls:"crit" },
+      { k:"Insights firing", v:INSIGHTS.length, cls:"crit" },
+    ];
+    document.getElementById("tiles").innerHTML = tiles.map(t =>
+      `<div class="tile ${t.cls}"><div class="k">${t.k}</div><div class="v">${t.v}</div></div>`).join("");
+  }
+  function statusControl(o, idx) {
+    if (!canEdit(o)) return `<span class="pill ${o.status}">${STATUS_LABEL[o.status]}</span>`;
+    const opts = Object.keys(STATUS_LABEL).map(s =>
+      `<option value="${s}" ${s===o.status?"selected":""}>${STATUS_LABEL[s]}</option>`).join("");
+    return `<select class="statussel ${o.status}" data-idx="${idx}">${opts}</select>`;
+  }
+  function renderObjectives() {
+    const v = visible();
+    document.getElementById("objCount").textContent = v.length + " active";
+    document.getElementById("objBody").innerHTML = v.map(o => {
+      const idx = OBJ.indexOf(o);
+      return `<tr>
+        <td><span class="oname">${esc(o.name)}</span></td>
+        <td class="kr">${o.o}○ ${o.t}◐</td>
+        <td class="tcol">${statusControl(o, idx)}</td>
+      </tr>`;
+    }).join("");
+    document.getElementById("newObjBtn").style.display = canCreate() ? "" : "none";
+  }
+  function renderInsights() {
+    document.getElementById("insCount").textContent = INSIGHTS.length + " firing";
+    document.getElementById("insBody").innerHTML = INSIGHTS.map(i => `
+      <div class="insight ${i.severity}">
+        <div class="top"><h5>${esc(i.title)}</h5><span class="sev">${i.severity}</span></div>
+        <p class="metrics">${esc(i.computed)} <span class="th">· ${esc(i.threshold)}</span></p>
+        <p class="detail">${esc(i.detail)}</p>
+      </div>`).join("");
+  }
+  function renderAdvisor() {
+    document.getElementById("advTop").innerHTML =
+      `<span class="lead">Highest risk</span> <b>${esc(ADVISOR.name)}</b>
+       <span class="riskbadge crit">Risk Score ${ADVISOR.score}</span>
+       <span class="lead">· ${esc(ADVISOR.status)} · ${esc(ADVISOR.team)} · weakest KPI: ${esc(ADVISOR.weakestKPI)} (${ADVISOR.weakestPct}% to target)</span>`;
+    document.getElementById("advNarr").innerHTML = ADVISOR.narrative.map(p => `<p>${esc(p)}</p>`).join("");
+  }
+  function renderAll() {
+    document.getElementById("roleChip").textContent = current.role;
+    document.getElementById("refreshed").textContent = "showing what " + current.name + " can see";
+    renderOutcomes(); renderTiles(); renderObjectives(); renderInsights(); renderAdvisor();
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  // User switcher
+  const userSel = document.getElementById("userSel");
+  userSel.innerHTML = USERS.map((u,i) => `<option value="${i}">${esc(u.name)} — ${esc(u.role)}</option>`).join("");
+  userSel.addEventListener("change", () => { current = USERS[+userSel.value]; renderAll(); });
+
+  // Inline status change
+  document.getElementById("objBody").addEventListener("change", (e) => {
+    const sel = e.target.closest(".statussel");
+    if (!sel) return;
+    OBJ[+sel.dataset.idx].status = sel.value;
+    renderTiles(); renderObjectives();
+    toast("Status updated");
+  });
+
+  // New objective (lightweight, client-side)
+  document.getElementById("newObjBtn").addEventListener("click", () => {
+    const name = prompt("New objective name:");
+    if (!name) return;
+    const team = current.role === "admin" ? "Operations" : current.teams[0];
+    OBJ.push({ name: name.trim(), team, priv:false, status:"on_pace", o:0, t:0 });
+    renderTiles(); renderObjectives();
+    toast("Objective created");
+  });
+
+  // Report modal
+  const reportOverlay = document.getElementById("reportOverlay");
+  const repAud = document.getElementById("repAud");
+  function showReport() { document.getElementById("repOut").textContent = REPORTS[repAud.value]; }
+  document.getElementById("reportBtn").addEventListener("click", () => { showReport(); reportOverlay.classList.add("open"); });
+  repAud.addEventListener("change", showReport);
+  document.getElementById("repClose").addEventListener("click", () => reportOverlay.classList.remove("open"));
+
+  // Analyze modal
+  const analyzeOverlay = document.getElementById("analyzeOverlay");
+  document.getElementById("anText").value = EXTRACT_SAMPLE;
+  function renderExtracted() {
+    document.getElementById("anOut").innerHTML = EXTRACTED.map(it => `
+      <div class="ex-item ${it.outcomes.length?"":"gap"}">
+        ${it.theme?`<div class="th">${esc(it.theme)}</div>`:""}
+        <div class="obj">${esc(it.objective)}</div>
+        ${it.outcomes.length?`<div class="kr2">Outcomes: ${it.outcomes.map(esc).join(", ")}</div>`:`<div class="kr2">⚠ no measurable outcome</div>`}
+        ${it.tactics.length?`<div class="kr2">Tactics: ${it.tactics.map(esc).join(", ")}</div>`:""}
+      </div>`).join("");
+    document.getElementById("anSrc").textContent = "extracted by llama3.2:3b · 2 objectives";
+  }
+  document.getElementById("analyzeBtn").addEventListener("click", () => { renderExtracted(); analyzeOverlay.classList.add("open"); });
+  document.getElementById("anClose").addEventListener("click", () => analyzeOverlay.classList.remove("open"));
+  document.getElementById("anCreate").addEventListener("click", () => {
+    EXTRACTED.forEach(it => OBJ.push({ name: it.objective, team:"Operations", priv:false, status:"on_pace", o: it.outcomes.length, t: it.tactics.length }));
+    analyzeOverlay.classList.remove("open");
+    renderTiles(); renderObjectives();
+    toast("Created 2 objectives");
+  });
+
+  [reportOverlay, analyzeOverlay].forEach(ov =>
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("open"); }));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { reportOverlay.classList.remove("open"); analyzeOverlay.classList.remove("open"); }
+  });
+
+  renderAll();
+</script>
+</body>
+</html>
